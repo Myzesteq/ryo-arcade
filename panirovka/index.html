@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Панировка🍤: Лови Хруст</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  body {
+    background: radial-gradient(circle at 50% 0%, #2a183b, #0d0e1a 70%);
+    color: #fff8ee;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+    touch-action: none;
+  }
+  .hud {
+    width: 100%;
+    max-width: 390px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+  }
+  .brand { font-weight: 800; font-size: 14px; color: #ffb347; letter-spacing: 0.03em; }
+  .sub { font-size: 12px; color: #a7adc9; margin-top: 2px; }
+  .right { text-align: right; }
+  .score { font-size: 32px; font-weight: 900; line-height: 1; color: #ffd166; }
+  .lives { font-size: 15px; margin-top: 2px; }
+  .stage {
+    position: relative;
+    width: 100%;
+    max-width: 390px;
+    height: 520px;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #161933 0%, #101225 75%, #231730 100%);
+    border: 1px solid rgba(255, 179, 71, 0.35);
+    box-shadow: 0 22px 55px rgba(0, 0, 0, 0.65);
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    background: rgba(11, 12, 24, 0.82);
+    border-radius: 20px;
+    backdrop-filter: blur(6px);
+  }
+  .overlay.hidden { display: none; }
+  .overlay h1 { font-size: 26px; font-weight: 900; margin-bottom: 10px; color: #ffd166; }
+  .overlay p { font-size: 14px; color: #d6dbf2; line-height: 1.45; margin-bottom: 18px; max-width: 280px; }
+  .btn {
+    background: linear-gradient(135deg, #ff9f1c, #ff5e5b);
+    color: #fff;
+    border: none;
+    border-radius: 14px;
+    padding: 14px 28px;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 10px 25px rgba(255, 94, 91, 0.38);
+  }
+  .btn:active { transform: scale(0.97); }
+  .hint { margin-top: 10px; font-size: 12px; color: #9ea6c6; }
+</style>
+</head>
+<body>
+  <div class="hud">
+    <div>
+      <div class="brand">ПАНИРОВКА🍤 · ЛОВИ ХРУСТ</div>
+      <div class="sub" id="best">Рекорд: 0 · Комбо x0</div>
+    </div>
+    <div class="right">
+      <div class="score" id="score">0</div>
+      <div class="lives" id="lives">❤️❤️❤️</div>
+    </div>
+  </div>
+  <div class="stage">
+    <canvas id="c" width="390" height="520"></canvas>
+    <div class="overlay" id="overlay">
+      <h1 id="ovTitle">Панировка🍤</h1>
+      <p id="ovText">Лови золотистые креветки 🍤 и королевский хруст ⭐. Уворачивайся от пены с автомойки 🫧!</p>
+      <button class="btn" id="startBtn">Погнали!</button>
+    </div>
+  </div>
+  <div class="hint">Веди пальцем по экрану (или стрелками ← → на компе)</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const bestEl = document.getElementById('best');
+const livesEl = document.getElementById('lives');
+const overlay = document.getElementById('overlay');
+const ovTitle = document.getElementById('ovTitle');
+const ovText = document.getElementById('ovText');
+const startBtn = document.getElementById('startBtn');
+
+const W = canvas.width, H = canvas.height;
+function readBest() {
+  try { return Number(localStorage.getItem('panirovka_best') || 0) || 0; } catch { return 0; }
+}
+function saveBest(v) {
+  try { localStorage.setItem('panirovka_best', String(v)); } catch {}
+}
+
+let best = readBest();
+let running = false, score = 0, combo = 0, lives = 3, tick = 0;
+let basket = { x: W / 2, w: 82, h: 20, y: H - 44 };
+let items = [], floats = [];
+const keys = { left: false, right: false };
+
+function updateHud() {
+  scoreEl.textContent = String(score);
+  bestEl.textContent = `Рекорд: ${best} · Комбо x${combo}`;
+  livesEl.textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, 3 - lives));
+}
+
+function addFloat(x, y, text, color) {
+  floats.push({ x, y, text, color, life: 36 });
+}
+
+function startGame() {
+  score = 0; combo = 0; lives = 3; tick = 0;
+  items = []; floats = [];
+  basket.x = W / 2;
+  running = true;
+  overlay.classList.add('hidden');
+  updateHud();
+}
+
+function endGame() {
+  running = false;
+  if (score > best) { best = score; saveBest(best); }
+  updateHud();
+  ovTitle.textContent = `Финал: ${score} очк.`;
+  ovText.textContent = score >= best && score > 0
+    ? 'Новый рекорд чата! Кидай скрин в ПАНИРОВКУ🍤'
+    : `Рекорд: ${best}. Ещё раунд — креветки сами себя не поймают!`;
+  startBtn.textContent = 'Сыграть ещё';
+  overlay.classList.remove('hidden');
+}
+
+function spawnItem() {
+  const speedBase = 2.6 + Math.min(4.2, score / 45);
+  const r = Math.random();
+  let kind = 'shrimp', emoji = '🍤', pts = 10;
+  if (r > 0.72) { kind = 'foam'; emoji = '🫧'; pts = 0; }
+  else if (r > 0.58) { kind = 'golden'; emoji = '⭐'; pts = 25; }
+  items.push({
+    x: 26 + Math.random() * (W - 52),
+    y: -24,
+    vy: speedBase + Math.random() * 1.4,
+    kind, emoji, pts,
+    size: kind === 'foam' ? 32 : 30
+  });
+}
+
+function loop() {
+  ctx.clearRect(0, 0, W, H);
+
+  if (running) {
+    tick++;
+    if (keys.left) basket.x -= 6.5;
+    if (keys.right) basket.x += 6.5;
+    basket.x = Math.max(basket.w / 2 + 6, Math.min(W - basket.w / 2 - 6, basket.x));
+
+    const spawnEvery = Math.max(18, 42 - Math.floor(score / 25));
+    if (tick % spawnEvery === 0) spawnItem();
+
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      it.y += it.vy;
+
+      const hitY = it.y + 12 >= basket.y - basket.h / 2 && it.y - 12 <= basket.y + basket.h / 2;
+      const hitX = Math.abs(it.x - basket.x) <= basket.w / 2 + 12;
+
+      if (hitY && hitX) {
+        if (it.kind === 'foam') {
+          lives--;
+          combo = 0;
+          addFloat(it.x, basket.y - 18, 'ПЕНА! -❤️', '#ff6b6b');
+          if (lives <= 0) { items.splice(i, 1); endGame(); break; }
+        } else {
+          combo++;
+          const bonus = it.pts + Math.min(20, combo * 2);
+          score += bonus;
+          if (score > best) { best = score; saveBest(best); }
+          addFloat(it.x, basket.y - 18, `+${bonus}`, it.kind === 'golden' ? '#ffd166' : '#7ef29d');
+        }
+        updateHud();
+        items.splice(i, 1);
+        continue;
+      }
+
+      if (it.y > H + 30) {
+        if (it.kind !== 'foam') combo = 0;
+        updateHud();
+        items.splice(i, 1);
+      }
+    }
+  }
+
+  // Draw basket (crispy pan)
+  const bx = basket.x - basket.w / 2;
+  const by = basket.y - basket.h / 2;
+  const grad = ctx.createLinearGradient(bx, by, bx + basket.w, by);
+  grad.addColorStop(0, '#ff9f1c');
+  grad.addColorStop(1, '#ff5e5b');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, basket.w, basket.h, 10);
+  ctx.fill();
+  ctx.font = 'bold 12px sans-serif';
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.fillText('ХРУСТ', basket.x, basket.y + 4);
+
+  // Draw items
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const it of items) {
+    ctx.font = `${it.size}px sans-serif`;
+    ctx.fillText(it.emoji, it.x, it.y);
+  }
+
+  // Draw floating texts
+  for (let i = floats.length - 1; i >= 0; i--) {
+    const f = floats[i];
+    f.y -= 1.2;
+    f.life--;
+    ctx.globalAlpha = Math.max(0, f.life / 36);
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, f.y);
+    ctx.globalAlpha = 1;
+    if (f.life <= 0) floats.splice(i, 1);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+function setPointerX(clientX) {
+  const rect = canvas.getBoundingClientRect();
+  const rel = (clientX - rect.left) / rect.width;
+  basket.x = Math.max(basket.w / 2 + 6, Math.min(W - basket.w / 2 - 6, rel * W));
+}
+
+canvas.addEventListener('pointermove', e => { if (running) setPointerX(e.clientX); });
+canvas.addEventListener('pointerdown', e => { if (running) setPointerX(e.clientX); });
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') keys.left = true;
+  if (e.key === 'ArrowRight') keys.right = true;
+});
+window.addEventListener('keyup', e => {
+  if (e.key === 'ArrowLeft') keys.left = false;
+  if (e.key === 'ArrowRight') keys.right = false;
+});
+startBtn.addEventListener('click', startGame);
+
+updateHud();
+loop();
+</script>
+</body>
+</html>
