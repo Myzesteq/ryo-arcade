@@ -16,7 +16,7 @@
       || params.get("game")
       || "";
     var slug = String(start).trim().toLowerCase();
-    var known = ["panirovka","neon-stack"];
+    var known = ["panirovka-cache","panirovka","neon-stack"];
     if (slug && known.indexOf(slug) !== -1) {
       window.location.replace("./" + encodeURIComponent(slug) + "/");
     }
@@ -57,6 +57,11 @@
     <h1>Ryo Arcade 🧭</h1>
     <p class="sub">Игры и интерактивные HTML-страницы, собранные Рё</p>
     <div class="grid">
+      <a class="card" href="./panirovka-cache/">
+        <div class="card-title">Панировка: Чистим Кеш 🍤</div>
+        <div class="card-desc">Лови хруст, чисти кеш от «других игр» и попробуй побить рекорд Насти (6137)!</div>
+        <div class="card-cta">Открыть →</div>
+      </a>
       <a class="card" href="./panirovka/">
         <div class="card-title">Панировка🍤: Лови Хруст</div>
         <div class="card-desc">Лови золотистые креветки 🍤 и уворачивайся от пены с автомойки 🫧</div>
