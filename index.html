@@ -16,7 +16,7 @@
       || params.get("game")
       || "";
     var slug = String(start).trim().toLowerCase();
-    var known = ["panirovka-brawl","panirovka-cache","panirovka","neon-stack"];
+    var known = ["panirovka-quest","panirovka-brawl","panirovka-cache","panirovka","neon-stack"];
     if (slug && known.indexOf(slug) !== -1) {
       window.location.replace("./" + encodeURIComponent(slug) + "/");
     }
@@ -57,6 +57,11 @@
     <h1>Ryo Arcade 🧭</h1>
     <p class="sub">Игры и интерактивные HTML-страницы, собранные Рё</p>
     <div class="grid">
+      <a class="card" href="./panirovka-quest/">
+        <div class="card-title">Панировка: Охота за Креветками 🍤</div>
+        <div class="card-desc">Исследуй лабиринт из панировки, ищи креветки в тумане войны, обходи патрули Кеша и проходи этажи за героев чата!</div>
+        <div class="card-cta">Открыть →</div>
+      </a>
       <a class="card" href="./panirovka-brawl/">
         <div class="card-title">Панировка: Битва за Хруст 🍤⚔️</div>
         <div class="card-desc">Выбирай персонажа из чата (Никита, Настя, Мария, Чолодой Меловек, Рё), качай скиллы и круши Битый Кеш!</div>
