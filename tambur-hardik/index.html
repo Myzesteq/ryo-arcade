@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Тамбур-Портал: Хардик и Цири</title>
+<style>
+  :root {
+    --bg: #0b0d17;
+    --panel: rgba(20, 24, 42, 0.88);
+    --accent: #ff4d8d;
+    --gold: #ffd166;
+    --cyan: #38e8ff;
+    --text: #f4f6ff;
+    --muted: #9aa4c7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+    background: radial-gradient(circle at 50% 0%, #1d1638 0%, #0b0d17 70%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    touch-action: none;
+  }
+  #gameCanvas {
+    display: block; width: 100%; height: 100%;
+  }
+  .hud {
+    position: fixed; top: 0; left: 0; right: 0;
+    padding: max(12px, env(safe-area-inset-top)) 16px 10px;
+    display: flex; justify-content: space-between; align-items: center;
+    pointer-events: none; z-index: 10;
+  }
+  .pill {
+    background: rgba(15, 19, 34, 0.78);
+    border: 1px solid rgba(255,255,255,0.12);
+    backdrop-filter: blur(8px);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-weight: 700; font-size: 15px;
+    display: flex; align-items: center; gap: 6px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+  }
+  .score-val { color: var(--gold); font-variant-numeric: tabular-nums; font-size: 18px; }
+  .combo-badge {
+    position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
+    background: linear-gradient(90deg, #ff4d8d, #ff9a3c);
+    color: #fff; font-weight: 800; font-size: 13px;
+    padding: 4px 12px; border-radius: 999px;
+    opacity: 0; transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none; z-index: 10;
+    box-shadow: 0 4px 16px rgba(255, 77, 141, 0.45);
+  }
+  .combo-badge.show { opacity: 1; transform: translateX(-50%) scale(1.05); }
+
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(8, 10, 20, 0.82);
+    backdrop-filter: blur(10px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px; z-index: 20;
+    transition: opacity 0.25s ease;
+  }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  .card {
+    width: 100%; max-width: 380px;
+    background: var(--panel);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 24px;
+    padding: 24px 20px;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--cyan);
+    background: rgba(56, 232, 255, 0.12);
+    border: 1px solid rgba(56, 232, 255, 0.3);
+    padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
+  }
+  h1 {
+    margin: 0 0 8px; font-size: 26px; line-height: 1.15;
+    background: linear-gradient(135deg, #fff 20%, #ffd166 70%, #ff4d8d 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .subtitle {
+    margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.45;
+  }
+  .legend {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    margin-bottom: 20px; text-align: left;
+  }
+  .legend-item {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px; padding: 8px 10px;
+    display: flex; align-items: center; gap: 8px; font-size: 12.5px;
+  }
+  .legend-item span.ico { font-size: 20px; line-height: 1; }
+  .legend-item b { display: block; color: #fff; font-size: 12.5px; }
+  .legend-item small { color: var(--muted); font-size: 11px; }
+  .legend-item.bad { border-color: rgba(255, 77, 109, 0.35); background: rgba(255, 77, 109, 0.08); }
+
+  .btn {
+    width: 100%; border: none; border-radius: 16px;
+    padding: 15px 20px; font-size: 17px; font-weight: 800;
+    color: #0b0d17;
+    background: linear-gradient(135deg, #ffd166, #ff6b9d);
+    box-shadow: 0 10px 26px rgba(255, 107, 157, 0.38);
+    cursor: pointer; transition: transform 0.12s ease;
+  }
+  .btn:active { transform: scale(0.97); }
+
+  .stats-row {
+    display: flex; justify-content: center; gap: 14px; margin: 14px 0 18px;
+  }
+  .stat-box {
+    flex: 1; background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 14px; padding: 10px;
+  }
+  .stat-box .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .stat-box .val { font-size: 24px; font-weight: 900; color: var(--gold); margin-top: 2px; }
+  .rank-box {
+    background: rgba(56, 232, 255, 0.1);
+    border: 1px solid rgba(56, 232, 255, 0.25);
+    border-radius: 14px; padding: 10px 12px; margin-bottom: 18px;
+    font-size: 14px; color: #dffaff;
+  }
+  .hint {
+    margin-top: 12px; font-size: 12px; color: var(--muted);
+  }
+</style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script><script>(function(){try{var tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand();}}catch(e){}})();</script>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div class="hud">
+  <div class="pill">🏆 <span class="score-val" id="scoreEl">0</span></div>
+  <div class="pill" id="livesEl">❤️❤️❤️</div>
+</div>
+<div class="combo-badge" id="comboEl">КОМБО x2</div>
+
+<!-- Start Screen -->
+<div class="overlay" id="startOverlay">
+  <div class="card">
+    <div class="tag">Даем джазу • Мини-вселенная</div>
+    <h1>Тамбур-Портал:<br>Хардик и Цири</h1>
+    <p class="subtitle">Кто-то открыл дверь в тамбур! Лови кошек, уменьшенную Цири и Хардика, но не попадайся на серьёзные вопросы.</p>
+    <div class="legend">
+      <div class="legend-item"><span class="ico">🐱</span><div><b>Кошки</b><small>+10 • ломанулись</small></div></div>
+      <div class="legend-item"><span class="ico">⚔️</span><div><b>Мини-Цири</b><small>+25 • уменьшило</small></div></div>
+      <div class="legend-item"><span class="ico">🕶️</span><div><b>Хардик</b><small>+50 • брат Хасбика</small></div></div>
+      <div class="legend-item bad"><span class="ico">🚪</span><div><b>Пустой тамбур</b><small>-1 ❤️ • не заходи!</small></div></div>
+    </div>
+    <button class="btn" id="startBtn">Открыть тамбур 🚀</button>
+    <div class="hint">Води пальцем по экрану (или стрелками ← →)</div>
+  </div>
+</div>
+
+<!-- Game Over Screen -->
+<div class="overlay hidden" id="overOverlay">
+  <div class="card">
+    <div class="tag">Тамбур закрылся</div>
+    <h1 id="overTitle">Даш, туда лучше не заходить!</h1>
+    <div class="stats-row">
+      <div class="stat-box">
+        <div class="lbl">Счёт</div>
+        <div class="val" id="finalScore">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="lbl">Рекорд</div>
+        <div class="val" id="bestScore">0</div>
+      </div>
+    </div>
+    <div class="rank-box" id="rankText">Звание: Случайный свидетель</div>
+    <button class="btn" id="restartBtn">Ещё раз в тамбур 🔥</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('scoreEl');
+  const livesEl = document.getElementById('livesEl');
+  const comboEl = document.getElementById('comboEl');
+  const startOverlay = document.getElementById('startOverlay');
+  const overOverlay = document.getElementById('overOverlay');
+  const finalScoreEl = document.getElementById('finalScore');
+  const bestScoreEl = document.getElementById('bestScore');
+  const rankTextEl = document.getElementById('rankText');
+
+  const STORAGE_KEY = 'tambur_hardik_best_v1';
+  let bestScore = 0;
+  try {
+    bestScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
+  } catch (e) {}
+
+  let W = window.innerWidth;
+  let H = window.innerHeight;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const ITEMS = [
+    { type: 'cat', emoji: '🐱', label: 'Кошка!', pts: 10, weight: 34, radius: 24, color: '#38e8ff', phrases: ['Кошки ломанулись!', 'Мяу из тамбура!', '+10 пушистых'] },
+    { type: 'popcorn', emoji: '🍿', label: 'Попкорн', pts: 15, weight: 18, radius: 22, color: '#ffb703', phrases: ['События развиваются!', 'Попкорн зашёл!'] },
+    { type: 'ciri', emoji: '⚔️', label: 'Мини-Цири', pts: 25, weight: 20, radius: 24, color: '#c77dff', phrases: ['Цири подошла!', 'Уменьшило!', 'Карлик-ведьмачка!'] },
+    { type: 'hardik', emoji: '🕶️', label: 'Хардик', pts: 50, weight: 10, radius: 26, color: '#ffd166', phrases: ['ХАРДИК ПОЛУЧАЕТСЯ!', 'Брат Хасбика! +50', 'Том Харди в деле!'] },
+    { type: 'door', emoji: '🚪', label: 'Тамбур', pts: 0, bad: true, weight: 18, radius: 24, color: '#ff4d6d', phrases: ['За дверью никого!', 'Туда лучше не заходить!'] },
+    { type: 'question', emoji: '💼', label: 'Серьёзный вопрос', pts: 0, bad: true, weight: 12, radius: 23, color: '#ff4d6d', phrases: ['Серьёзные вопросы!', 'Ой, попался!'] }
+  ];
+
+  let state = 'menu'; // menu | play | over
+  let score = 0;
+  let lives = 3;
+  let combo = 0;
+  let elapsed = 0;
+  let spawnTimer = 0;
+  let shake = 0;
+
+  const player = {
+    x: W / 2,
+    targetX: W / 2,
+    w: 92,
+    h: 22,
+    y: H - 76
+  };
+
+  let entities = [];
+  let particles = [];
+  let floats = [];
+  let stars = Array.from({ length: 40 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: Math.random() * 1.8 + 0.5,
+    a: Math.random() * 0.6 + 0.2
+  }));
+
+  const keys = { left: false, right: false };
+  window.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
+    if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
+  });
+  window.addEventListener('keyup', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
+  });
+
+  function setPointer(clientX) {
+    player.targetX = Math.max(player.w / 2 + 8, Math.min(W - player.w / 2 - 8, clientX));
+  }
+  canvas.addEventListener('pointerdown', e => { if (state === 'play') setPointer(e.clientX); });
+  canvas.addEventListener('pointermove', e => { if (state === 'play' && (e.buttons > 0 || e.pointerType === 'touch')) setPointer(e.clientX); });
+
+  function pickItem() {
+    const total = ITEMS.reduce((s, i) => s + i.weight, 0);
+    let r = Math.random() * total;
+    for (const it of ITEMS) {
+      r -= it.weight;
+      if (r <= 0) return it;
+    }
+    return ITEMS[0];
+  }
+
+  function spawnEntity() {
+    const it = pickItem();
+    const pad = 34;
+    const speedBase = 175 + Math.min(elapsed * 5.2, 260);
+    entities.push({
+      ...it,
+      x: pad + Math.random() * (W - pad * 2),
+      y: -30,
+      vy: speedBase + Math.random() * 75 + (it.type === 'hardik' ? 60 : 0),
+      vx: (Math.random() - 0.5) * 36,
+      rot: 0,
+      vrot: (Math.random() - 0.5) * 2.5
+    });
+  }
+
+  function burst(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 60 + Math.random() * 190;
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 40,
+        r: 2.5 + Math.random() * 3.5,
+        color,
+        life: 0.55 + Math.random() * 0.3,
+        maxLife: 0.85
+      });
+    }
+  }
+
+  function addFloat(x, y, text, color) {
+    floats.push({
+      x: Math.max(70, Math.min(W - 70, x)),
+      y,
+      text,
+      color,
+      life: 1.05,
+      maxLife: 1.05
+    });
+  }
+
+  function updateHUD() {
+    scoreEl.textContent = score;
+    livesEl.textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, 3 - lives));
+    if (combo >= 3) {
+      const mult = Math.min(4, 1 + Math.floor(combo / 3));
+      comboEl.textContent = `КОМБО x${mult} 🔥`;
+      comboEl.classList.add('show');
+    } else {
+      comboEl.classList.remove('show');
+    }
+  }
+
+  function getRank(s) {
+    if (s < 120) return '👀 Случайный свидетель в тамбуре';
+    if (s < 300) return '🐱 Смотритель сбежавших кошек';
+    if (s < 600) return '⚔️ Хранитель мини-Цири';
+    if (s < 1000) return '🕶️ Переговорщик с Хардиком';
+    return '👑 Повелитель Тамбур-Портала';
+  }
+
+  function startGame() {
+    state = 'play';
+    score = 0;
+    lives = 3;
+    combo = 0;
+    elapsed = 0;
+    spawnTimer = 0.2;
+    shake = 0;
+    entities = [];
+    particles = [];
+    floats = [];
+    player.x = W / 2;
+    player.targetX = W / 2;
+    player.y = H - 76;
+    updateHUD();
+    startOverlay.classList.add('hidden');
+    overOverlay.classList.add('hidden');
+  }
+
+  function gameOver() {
+    state = 'over';
+    if (score > bestScore) {
+      bestScore = score;
+      try { localStorage.setItem(STORAGE_KEY, String(bestScore)); } catch (e) {}
+    }
+    finalScoreEl.textContent = score;
+    bestScoreEl.textContent = bestScore;
+    rankTextEl.textContent = getRank(score);
+    overOverlay.classList.remove('hidden');
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('restartBtn').addEventListener('click', startGame);
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    if (state === 'play') {
+      elapsed += dt;
+      player.y = H - 76;
+      const keySpeed = 460;
+      if (keys.left) player.targetX -= keySpeed * dt;
+      if (keys.right) player.targetX += keySpeed * dt;
+      player.targetX = Math.max(player.w / 2 + 8, Math.min(W - player.w / 2 - 8, player.targetX));
+      player.x += (player.targetX - player.x) * Math.min(1, dt * 18);
+
+      spawnTimer -= dt;
+      const interval = Math.max(0.32, 0.92 - elapsed * 0.012);
+      if (spawnTimer <= 0) {
+        spawnEntity();
+        spawnTimer = interval * (0.75 + Math.random() * 0.45);
+      }
+
+      for (let i = entities.length - 1; i >= 0; i--) {
+        const e = entities[i];
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+        e.rot += e.vrot * dt;
+        if (e.x < 24 || e.x > W - 24) e.vx *= -1;
+
+        // Check catch
+        const hitX = Math.abs(e.x - player.x) < (player.w / 2 + e.radius * 0.72);
+        const hitY = Math.abs(e.y - player.y) < (player.h / 2 + e.radius * 0.75);
+        if (hitX && hitY) {
+          if (e.bad) {
+            lives--;
+            combo = 0;
+            shake = 0.28;
+            burst(e.x, e.y, '#ff4d6d', 20);
+            const p = e.phrases[Math.floor(Math.random() * e.phrases.length)];
+            addFloat(e.x, e.y - 14, p, '#ff6b8b');
+            if (lives <= 0) {
+              updateHUD();
+              gameOver();
+            }
+          } else {
+            combo++;
+            const mult = Math.min(4, 1 + Math.floor(combo / 3));
+            const gained = e.pts * mult;
+            score += gained;
+            burst(e.x, e.y, e.color, e.type === 'hardik' ? 24 : 12);
+            const p = e.phrases[Math.floor(Math.random() * e.phrases.length)];
+            addFloat(e.x, e.y - 16, `${p} +${gained}`, e.color);
+          }
+          updateHUD();
+          entities.splice(i, 1);
+          continue;
+        }
+
+        if (e.y > H + 40) {
+          if (!e.bad && e.type === 'hardik') {
+            addFloat(e.x, H - 30, 'Хардик ушёл...', '#9aa4c7');
+          }
+          if (!e.bad) {
+            combo = 0;
+            updateHUD();
+          }
+          entities.splice(i, 1);
+        }
+      }
+    }
+
+    if (shake > 0) shake = Math.max(0, shake - dt);
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 320 * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i];
+      f.y -= 48 * dt;
+      f.life -= dt;
+      if (f.life <= 0) floats.splice(i, 1);
+    }
+
+    // Draw
+    ctx.save();
+    if (shake > 0) {
+      const mag = shake * 22;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+    ctx.clearRect(-20, -20, W + 40, H + 40);
+
+    // Portal glow at top
+    const portalGrad = ctx.createRadialGradient(W / 2, 0, 10, W / 2, 0, Math.max(W * 0.65, 260));
+    portalGrad.addColorStop(0, 'rgba(199, 125, 255, 0.28)');
+    portalGrad.addColorStop(0.5, 'rgba(56, 232, 255, 0.08)');
+    portalGrad.addColorStop(1, 'rgba(11, 13, 23, 0)');
+    ctx.fillStyle = portalGrad;
+    ctx.fillRect(0, 0, W, H * 0.45);
+
+    // Stars
+    for (const s of stars) {
+      ctx.fillStyle = `rgba(255,255,255,${s.a})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Entities
+    for (const e of entities) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      ctx.rotate(e.rot);
+      // Glow ring
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius + 3, 0, Math.PI * 2);
+      ctx.fillStyle = e.bad ? 'rgba(255, 77, 109, 0.22)' : 'rgba(255, 255, 255, 0.1)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = e.color;
+      ctx.stroke();
+
+      ctx.font = `${e.type === 'hardik' ? 30 : 26}px serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(e.emoji, 0, 2);
+      ctx.restore();
+    }
+
+    // Player paddle (tambur catcher)
+    if (state === 'play') {
+      const px = player.x - player.w / 2;
+      const py = player.y - player.h / 2;
+      const grad = ctx.createLinearGradient(px, py, px + player.w, py);
+      grad.addColorStop(0, '#38e8ff');
+      grad.addColorStop(0.5, '#ff4d8d');
+      grad.addColorStop(1, '#ffd166');
+      ctx.shadowColor = 'rgba(255, 77, 141, 0.55)';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(px, py, player.w, player.h, 11);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = '#0b0d17';
+      ctx.font = 'bold 11px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('ТАМБУР', player.x, player.y + 0.5);
+    }
+
+    // Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating texts
+    for (const f of floats) {
+      ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+      ctx.font = '800 14px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#000';
+      ctx.fillText(f.text, f.x + 1, f.y + 1);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

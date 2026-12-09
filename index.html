@@ -16,7 +16,7 @@
       || params.get("game")
       || "";
     var slug = String(start).trim().toLowerCase();
-    var known = ["panirovka-quest","panirovka-brawl","panirovka-cache","panirovka","neon-stack"];
+    var known = ["tambur-hardik","panirovka-quest","panirovka-brawl","panirovka-cache","panirovka","neon-stack"];
     if (slug && known.indexOf(slug) !== -1) {
       window.location.replace("./" + encodeURIComponent(slug) + "/");
     }
@@ -57,6 +57,11 @@
     <h1>Ryo Arcade 🧭</h1>
     <p class="sub">Игры и интерактивные HTML-страницы, собранные Рё</p>
     <div class="grid">
+      <a class="card" href="./tambur-hardik/">
+        <div class="card-title">Тамбур-Портал: Хардик и Цири</div>
+        <div class="card-desc">Лови кошек, мини-Цири и Хардика из открытого тамбура и уворачивайся от серьёзных вопросов!</div>
+        <div class="card-cta">Открыть →</div>
+      </a>
       <a class="card" href="./panirovka-quest/">
         <div class="card-title">Панировка: Охота за Креветками 🍤</div>
         <div class="card-desc">Исследуй лабиринт из панировки, ищи креветки в тумане войны, обходи патрули Кеша и проходи этажи за героев чата!</div>
